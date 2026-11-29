@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The feedback worker counts delivered messages for the maintainer's ops dashboard** (2026-11-29T20:16:12+00:00). After a message is sent, it writes one key to the shared `palworks-feedback-log` KV namespace (binding `FEEDBACK_LOG`) naming the product, the category and the time; never the message, the reply address or the diagnostics. Best-effort, after the reply through `waitUntil`; keys expire after 400 days. Honeypot hits are not counted. The extension is unchanged.
+
 ## [1.8.1] - 2026-11-11 (prepared 2026-11-11T05:35:36+00:00; submitted to the Web Store 2026-11-11T06:23:47+00:00, in review)
 
 The connector part is live already.

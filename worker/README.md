@@ -86,6 +86,14 @@ npx wrangler deploy
 `IP_HASH_SECRET` are secrets and never in this repository. The Worker fails closed without
 `IP_HASH_SECRET`.
 
+## Feedback counter (2026-11-30)
+
+After a message is delivered, the Worker writes one key to the shared `palworks-feedback-log` KV
+namespace (binding `FEEDBACK_LOG`): `visual-bookmark-manager/<category>/<time>/<random>`. Never
+the message, the reply address or the diagnostics. The PalWorks ops dashboard reads these keys
+with a read-only token. Best-effort and after the reply, so it cannot change what the user sees;
+keys expire after 400 days.
+
 ## Deployed instance
 
 `https://bookmarks-feedback.palworks.ai` (custom domain, attached 2026-11-10) and

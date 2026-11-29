@@ -161,6 +161,50 @@ test('the honeypot is answered 200 and dropped', async () => {
     assert.equal(sent.length, 0);
 });
 
+function feedbackLog(fail = false) {
+    const puts: Array<{ key: string; value: string; opts: unknown }> = [];
+    return {
+        puts,
+        put: async (key: string, value: string, opts: unknown) => {
+            if (fail) throw new Error('kv down');
+            puts.push({ key, value, opts });
+        },
+    };
+}
+
+function waiter() {
+    const jobs: Promise<unknown>[] = [];
+    return { jobs, ctx: { waitUntil: (p: Promise<unknown>) => void jobs.push(p) } };
+}
+
+test('a delivered message writes one counter key: product, category, time, nothing personal', async () => {
+    const log = feedbackLog();
+    const { jobs, ctx } = waiter();
+    const res = await worker.fetch(post({ ...good, replyTo: 'person@example.com' }), env({ FEEDBACK_LOG: log }), ctx);
+    await Promise.all(jobs);
+    assert.equal(res.status, 200);
+    assert.equal(log.puts.length, 1);
+    assert.match(log.puts[0].key, /^visual-bookmark-manager\/bug\/\d{4}-\d{2}-\d{2}T[\d:.]+Z\/[0-9a-f]{8}$/);
+    assert.doesNotMatch(log.puts[0].key + log.puts[0].value, /person|vanish|1\.8\.0/);
+});
+
+test('the counter never changes the reply: failing KV, no binding, failed send, honeypot', async () => {
+    const failing = feedbackLog(true);
+    const a = waiter();
+    const ok = await worker.fetch(post(good), env({ FEEDBACK_LOG: failing }), a.ctx);
+    await Promise.all(a.jobs);
+    assert.equal(ok.status, 200);
+    assert.equal((await worker.fetch(post(good), env())).status, 200);
+
+    const log = feedbackLog();
+    const honey = await worker.fetch(post({ ...good, website: 'http://spam' }), env({ FEEDBACK_LOG: log }));
+    assert.equal(honey.status, 200);
+    globalThis.fetch = (async () => new Response('{}', { status: 500 })) as any;
+    const refused = await worker.fetch(post(good), env({ FEEDBACK_LOG: log }));
+    assert.equal(refused.status, 502);
+    assert.equal(log.puts.length, 0);
+});
+
 test('buildEmail escapes HTML', () => {
     const { html } = buildEmail({ category: 'bug', message: '<script>x</script>' } as any);
     assert.doesNotMatch(html, /<script>/);
